@@ -1,0 +1,57 @@
+name: Hello World Test
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "hello-world.html"
+      - ".github/workflows/hello-world-test.yml"
+  pull_request:
+    paths:
+      - "hello-world.html"
+      - ".github/workflows/hello-world-test.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Verify hello-world.html renders "Hello, World!"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Playwright browser
+        run: npx --yes playwright@1.48.0 install --with-deps chromium
+
+      - name: Render hello-world.html and assert content
+        run: |
+          node <<'EOF'
+          const path = require("path");
+          const { chromium } = require("playwright");
+
+          (async () => {
+            const filePath = "file://" + path.resolve("hello-world.html");
+            const browser = await chromium.launch();
+            const page = await browser.newPage();
+            await page.goto(filePath);
+
+            const heading = await page.textContent("h1");
+            if (!heading || !heading.includes("Hello, World!")) {
+              throw new Error(
+                `Expected <h1> to contain "Hello, World!" but got: "${heading}"`
+              );
+            }
+
+            console.log('PASS: hello-world.html displays "Hello, World!"');
+            await browser.close();
+          })().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
